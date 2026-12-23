@@ -45,6 +45,12 @@ async function submit_analyze(){
   //populate table
   cur_table=$$("bitext_table")
   cur_table.innerHTML=""
+  notice0=res["error_string"] || res["notice"]
+  if (notice0) {
+    let caption0=cur_table.createCaption()
+    caption0.className="m-2 p-2 bg-yellow-50 text-sm"
+    caption0.textContent=notice0
+  }
   align_output=res["align_output"] || {}
   aligned_pairs=align_output["alignment"] || []
 
