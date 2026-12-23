@@ -2,6 +2,39 @@ function init(){
 	console.log("Hello")
 }
 
+// The server marks up segments with only these tags (see qa_matches2tags in qa_utils.py)
+// and does not escape the text around them, so everything else is shown as plain text
+const seg_tag_regex=/<span title="([^<]*?)" class="([\w\- ]*)">|<\/span>|<br>/g
+const seg_class_regex=/^(qa_\w+|matched|mismatch|sent\d+_item\d+)$/
+
+function render_segment(el,seg_text){
+  el.replaceChildren()
+  let cur_parent=el
+  let last_i=0
+  const add_text=(text0)=>{ if (text0) cur_parent.append(text0) }
+  for (const m0 of seg_text.matchAll(seg_tag_regex)){
+    const tag0=m0[0]
+    if (tag0=="</span>" && cur_parent===el) continue // no open highlight: keep it as text
+    add_text(seg_text.slice(last_i,m0.index))
+    last_i=m0.index+tag0.length
+    if (tag0=="</span>") cur_parent=cur_parent.parentNode
+    else if (tag0=="<br>") cur_parent.append(document.createElement("br"))
+    else {
+      const span0=document.createElement("span")
+      span0.title=m0[1]
+      span0.className=m0[2].split(" ").filter(c=>seg_class_regex.test(c)).join(" ")
+      cur_parent.append(span0)
+      cur_parent=span0
+    }
+  }
+  add_text(seg_text.slice(last_i))
+}
+
+// Copy already rendered content without turning it into HTML text and back
+function copy_content(from_el,to_el){
+  to_el.replaceChildren(...from_el.cloneNode(true).childNodes)
+}
+
 async function submit_analyze(){
   lang_form_dict= await get_form_vals("lang_input_form")
   console.log(lang_form_dict)	
@@ -54,8 +87,8 @@ async function submit_analyze(){
     cur_trg=it0["trg"] || {}
     src_ids=cur_src["ids"] || []
     trg_ids=cur_trg["ids"] || []
-    cell1.innerHTML = cur_src["text"] || "" //"NEW CELL1";
-    cell2.innerHTML = cur_trg["text"] || " " //"NEW CELL2";
+    render_segment(cell1, cur_src["text"] || "")
+    render_segment(cell2, cur_trg["text"] || " ")
 
     cell1.className="p-2"
     cell2.className="trg_segs p-2"
@@ -84,8 +117,8 @@ function open_seg_pair(evt){
   //$('#seg_pair_modal').modal('show');
   $$("seg_pair_modal_btn").click()
 
-  $$("modal_src_seg").innerHTML=src_cells.innerHTML
-  $$("modal_trg_seg").innerHTML=trg_cells.innerHTML
+  copy_content(src_cells,$$("modal_src_seg"))
+  copy_content(trg_cells,$$("modal_trg_seg"))
   $$("modal_trg_seg").dataset.trg=trg_cells.id
 
   //console.log(trg_cell)
@@ -99,7 +132,7 @@ function update_trg_seg(obj0){
   corr_table_trg_el_id=modal_trg_seg_el.dataset.trg || ""
   console.log(modal_trg_seg_el)
   console.log(corr_table_trg_el_id)
-  $$(corr_table_trg_el_id).innerHTML=modal_trg_seg_el.innerHTML
+  copy_content(modal_trg_seg_el,$$(corr_table_trg_el_id))
 
 }
 
@@ -107,11 +140,8 @@ function update_trg_seg(obj0){
 function export_output(){
   $$("export_modal_btn").click()  
   trg_segs=document.getElementsByClassName("trg_segs")
-  trg_segs_content_items=[]
-  for (it0 of trg_segs) trg_segs_content_items.push(it0.innerHTML)
-  trg_segs_content=trg_segs_content_items.join(" ")
-  console.log(trg_segs_content)
-  modal_export_output.innerHTML=trg_segs_content
+  modal_export_output.replaceChildren()
+  for (it0 of trg_segs) modal_export_output.append(...it0.cloneNode(true).childNodes, " ")
 }
 
 function exported2clipboard(){

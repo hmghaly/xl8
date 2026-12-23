@@ -1,5 +1,5 @@
 import logging
-import traceback
+from logging.handlers import RotatingFileHandler
 #logging.basicConfig(filename='app.log', encoding='utf-8', level=logging.DEBUG)
 
 import os, sys, json, time, re, copy, base64
@@ -27,9 +27,29 @@ deepseek_api_key=os.environ.get('deepseek_api_key')
 from flask import Flask, redirect, url_for, request,render_template, send_file, send_from_directory
 #from werkzeug.middleware.proxy_fix import ProxyFix
 from flask import jsonify
+from werkzeug.exceptions import HTTPException
 
 
 app = Flask(__name__)
+
+
+#Errors are logged on the server only, never sent to visitors.
+#The file is outside the web folder so it can't be downloaded, and it is needed
+#because stderr is lost when the app is started by restart.py
+def setup_error_log():
+  log_fpath=os.environ.get("XL8_LOG_FILE") or os.path.expanduser("~/.xl8/error.log")
+  logger=app.logger #accessing it first keeps Flask's own stderr handler
+  try:
+    log_dir=os.path.dirname(os.path.abspath(log_fpath))
+    os.makedirs(log_dir,mode=0o700,exist_ok=True)
+    file_handler=RotatingFileHandler(log_fpath,maxBytes=5_000_000,backupCount=3,encoding="utf-8")
+  except OSError:
+    logger.exception("Cannot open the error log %s, logging to stderr only",log_fpath)
+    return
+  file_handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+  logger.addHandler(file_handler)
+
+setup_error_log()
 
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -73,17 +93,13 @@ def serve_file(path):
 @app.errorhandler(Exception)
 def exception_handler(error):
   out={}
-  #out["repr"]=repr(error)
-  #out["test"]=dir(error)
-  try: out["error_code"]=error.code #dir(error)
-  except: pass
-  #out["error_description"]=error.description
-  
-  ex=Exception
-  out["error_string"]=str(ex)
-  out["trace"]=traceback.format_exc()
-  #append_line(json.dumps(out),error_fpath)
-  
+  if isinstance(error,HTTPException) and (error.code or 500)<500: #e.g. 404, nothing to investigate
+    out["error_code"]=error.code
+    out["error_string"]=error.name
+  else:
+    app.logger.error("Error on %s %r",request.method,request.path,exc_info=error)
+    out["error_code"]=500
+    out["error_string"]="Internal Server Error"
   return json.dumps(out)
 
 
@@ -104,21 +120,20 @@ def home_page():
 
 if __name__ == '__main__':
   from waitress import serve
-  print("serving app")
-  #serve(app, host="0.0.0.0", port=4000)
-
-serve(
-    app,
-    host="0.0.0.0",
-    port=4000,
-    trusted_proxy="127.0.0.1",
-    trusted_proxy_headers={
-        "x-forwarded-for",
-        "x-forwarded-proto",
-        "x-forwarded-host"
-    }
-)
-
+  #Only reachable from this machine (e.g. through Apache) unless XL8_HOST says otherwise
+  host=os.environ.get("XL8_HOST") or "127.0.0.1"
+  print(f"serving app on {host}:4000")
+  serve(
+      app,
+      host=host,
+      port=4000,
+      trusted_proxy="127.0.0.1",
+      trusted_proxy_headers={
+          "x-forwarded-for",
+          "x-forwarded-proto",
+          "x-forwarded-host"
+      }
+  )
   #app.run()
 
 # from flask import Flask, request
