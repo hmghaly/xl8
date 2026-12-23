@@ -1,0 +1,22 @@
+# Direct dependencies, pinned to the versions the README steps were tested with.
+# Needs Python 3.12 or newer.
+
+# Used by xl8.py itself
+Flask==3.1.3
+Werkzeug==3.1.9
+waitress==3.0.2
+requests==2.34.2
+pandas==3.1.2
+
+# Imported by the code_utils modules that xl8.py loads at startup
+gensim==4.4.0
+numpy==2.5.5
+openai==3.76.0
+regex==2026.12.19
+scipy==1.18.1
+
+# Used by xl8-old.py to read its .xlsx term list
+openpyxl==3.1.5
+
+# Used by restart.py
+psutil==7.2.2

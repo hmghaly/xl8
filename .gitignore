@@ -1,0 +1,9 @@
+# Shared library, cloned separately (see README.md)
+/code_utils/
+
+# Local environment and output
+.venv/
+__pycache__/
+app.log
+nohup.out
+.env
