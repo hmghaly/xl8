@@ -8,6 +8,9 @@ waitress==3.0.2
 requests==2.34.2
 pandas==3.1.2
 
+# Used by input_utils.py to read web pages and HTML files (with urllib3 and certifi, which requests installs)
+beautifulsoup4==4.15.0
+
 # Imported by the code_utils modules that xl8.py loads at startup
 gensim==4.4.0
 numpy==2.5.5

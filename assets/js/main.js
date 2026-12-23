@@ -35,11 +35,46 @@ function copy_content(from_el,to_el){
   to_el.replaceChildren(...from_el.cloneNode(true).childNodes)
 }
 
+//only send the fields of the open tab, so text left in another tab is not analyzed instead
+function keep_open_tab_fields(form_dict){
+  for (tab_panel of document.querySelectorAll("#default-tab-content [role='tabpanel']")){
+    if (!tab_panel.classList.contains("hidden")) continue
+    for (field0 of tab_panel.querySelectorAll(".lang_input_form")) delete form_dict[field0.name]
+  }
+  return form_dict
+}
+
+function show_input_error(msg){
+  $$("input_error").textContent=msg
+  $$("input_error").hidden=(msg=="")
+}
+
 async function submit_analyze(){
-  lang_form_dict= await get_form_vals("lang_input_form")
-  console.log(lang_form_dict)	
-  res=await post_data_async("align_api",lang_form_dict)
-  console.log(res)
+  show_input_error("")
+  for (file_el of document.querySelectorAll("#file_input_div:not(.hidden) input[type='file']")){
+    if (file_el.files.length>0 && file_el.files[0].size>10*1024*1024) {
+      show_input_error(file_el.files[0].name+" is too large. The limit is 10 MB.")
+      return
+    }
+  }
+  submit_btn=$$("submit_btn")
+  submit_btn.disabled=true
+  submit_btn.textContent="Analyzing..."
+  try {
+    lang_form_dict=keep_open_tab_fields(await get_form_vals("lang_input_form"))
+    res=await post_data_async("align_api",lang_form_dict)
+  } catch (err) {
+    console.error(err)
+    show_input_error("The analysis could not be completed. Please try again.")
+    return
+  } finally {
+    submit_btn.disabled=false
+    submit_btn.textContent="Submit"
+  }
+  if (!res["align_output"]) {
+    show_input_error(res["input_error"] || (res["error_string"] ? "The analysis could not be completed." : "Please fill in both the source and the target."))
+    return
+  }
   $$("output_div").hidden=false;
   $$("input_div").hidden=true;
   //populate table
@@ -150,6 +185,29 @@ function export_output(){
   for (it0 of trg_segs) modal_export_output.append(...it0.cloneNode(true).childNodes, " ")
 }
 
-function exported2clipboard(){
+async function exported2clipboard(){
+  copy_btn=$$("copy_btn")
+  export_text=$$("modal_export_output").innerText.trim()
+  copied=false
+  try {
+    await navigator.clipboard.writeText(export_text)
+    copied=true
+  } catch (err) {
+    //browsers only offer navigator.clipboard on https or localhost
+    copied=copy_with_selection(export_text)
+  }
+  copy_btn.textContent=copied ? "Copied" : "Copy failed"
+  setTimeout(function(){copy_btn.textContent="Copy to Clipboard"},2000)
+}
 
+function copy_with_selection(text){
+  tmp_el=document.createElement("textarea")
+  tmp_el.value=text
+  tmp_el.style.position="fixed"
+  tmp_el.style.opacity="0"
+  $$("export_modal").appendChild(tmp_el) //inside the window, which keeps the keyboard focus
+  tmp_el.select()
+  try { return document.execCommand("copy") }
+  catch (err) { return false }
+  finally { tmp_el.remove() }
 }
