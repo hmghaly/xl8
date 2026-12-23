@@ -16,7 +16,7 @@ const PAIRS = [
 ;(async () => {
   const browser = await chromium.launch()
   const page = await browser.newPage()
-  await page.setContent(`<div id="input_div"></div><div id="output_div" hidden><table id="bitext_table"></table></div>
+  await page.setContent(`<div id="input_div"><button id="submit_btn"></button><p id="input_error"></p></div><div id="output_div" hidden><table id="bitext_table"></table></div>
     <button id="seg_pair_modal_btn"></button><div id="modal_src_seg"></div><div id="modal_trg_seg" contenteditable></div>
     <button id="export_modal_btn"></button><div id="modal_export_output" dir="rtl"></div>`)
   await page.evaluate(pairs => {

@@ -43,9 +43,8 @@ Set them in your shell before starting the app, for example
 `export chatgpt_api_key=...`. The app does not load a `.env` file. Never commit
 key values.
 
-The host and port are set at the bottom of `xl8.py`. The app listens on port
-4000 on all network interfaces, so use a firewall or a reverse proxy on a public
-machine.
+The app listens on port 4000 on this machine only, for use behind a reverse
+proxy. Set `XL8_HOST=0.0.0.0` to listen on all network interfaces.
 
 ## Run
 
@@ -58,18 +57,20 @@ python xl8.py
 Startup takes a few seconds and prints `serving app`. In another terminal:
 
 ```bash
-curl http://localhost:4000/
-# {"message": "success"}
+curl http://localhost:4000/client-ip
+# {"ip": "127.0.0.1"}
 ```
 
 | Route | Returns |
 | --- | --- |
-| `/` | A JSON status message |
+| `/` | The web page (`index.html`) |
+| `/align_api` | The aligned segments, for the fields the page posts |
 | `/client-ip` | The caller's IP address |
 | `/assets/<path>` | Files from `assets/` |
 
-`xl8.py` does not serve the web page (`index.html`) or the alignment endpoint
-(`/align_api`) that the page calls. Those are in `xl8-old.py`.
+The page accepts pasted source and target text, pasted bitext, a pair of public
+web pages, or a pair of files (`.docx`, `.txt`, `.html`). The limits are at the
+top of `input_utils.py`.
 
 ### The previous version
 

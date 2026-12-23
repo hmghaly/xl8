@@ -18,6 +18,8 @@ from code_utils.qa_utils import *
 from code_utils.classification_utils import *
 from code_utils.ai_utils import *
 
+from input_utils import InputError, get_text_pair
+
 
 chatgpt_api_key=os.environ.get('chatgpt_api_key')
 chatgpt_api_key2=os.environ.get('chatgpt_api_key2')
@@ -146,10 +148,15 @@ def align_api():
   if request.method == 'POST':
       posted_data=request.data.decode("utf-8")
       posted_data_dict=json.loads(posted_data)
-      out_dict["data"]=posted_data_dict
+      out_dict["data"]={k:v for k,v in posted_data_dict.items() if k not in ("src_file","trg_file")} #don't send the files back
       src_text_input=posted_data_dict.get("src_text_input","")
       trg_text_input=posted_data_dict.get("trg_text_input","")
       bitext_input=posted_data_dict.get("bitext_input","")
+      try: text_pair=get_text_pair(posted_data_dict) #from the file or web page fields
+      except InputError as ex:
+        out_dict["input_error"]=str(ex)
+        return json.dumps(out_dict)
+      if text_pair: src_text_input,trg_text_input=text_pair
       if src_text_input and trg_text_input: out_dict["align_output"]=content_align(src_text_input,trg_text_input)
       elif bitext_input:
         cur_qa_params=get_qa_params()
